@@ -201,6 +201,17 @@ body {
 .has-meet .music .artist { font-size: 1vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .has-meet .music .eq { position: absolute; right: 2.2vw; top: 50%; margin-top: -0.6vw; height: 1.2vw; }
 
+/* Velkomst (15 min før til 5 min etter start): møteboksen bytter plass med lysbildene og blir stor.
+   Når møtet går over til «Pågår», går skjermen tilbake til oppsettet over. */
+.welcome .meet { grid-column: 3 / 7; grid-row: 1 / 5; padding: 3.2vw; }
+.welcome .slides { grid-column: 1 / 3; grid-row: 3 / 5; }
+.welcome .meet > .label { font-size: 1.15vw; }
+.welcome .meet-when { font-size: 1.7vw; margin-bottom: 1.8vh; }
+.welcome .meet-title { font-size: 5.6vw; line-height: 0.98; letter-spacing: -0.02em; }
+.welcome .meet-meta { font-size: 1.9vw; margin-top: 2.2vh; }
+.welcome .meet-logo { top: 2.8vw; right: 2.8vw; width: 6.4vw; height: 6.4vw; border-radius: 1.2vw; padding: 0.8vw; }
+.welcome .meet::after { opacity: 0.6; }
+
 /* Møter: neste møte per møterom, roterer. Kundefarge som toning og kundens logo-ikon */
 .meet { background: var(--tile-2); display: none; }
 .has-meet .meet { display: flex; }
@@ -290,7 +301,7 @@ body {
 
 <script>
 // ---- Innstillinger (endres her) ----
-const APP_VERSION = "1.15.1";
+const APP_VERSION = "1.16.0";
 const CONFIG = {
   // Samme logikk som lunch_notify.py: hele uker siden mandag i uke 17, 2026
   lunchStart: "2026-04-20",
@@ -793,7 +804,9 @@ function renderMeeting() {
   const title = document.getElementById("meetTitle"), meta = document.getElementById("meetMeta");
   const dots = document.getElementById("meetDots");
   dots.innerHTML = "";
-  document.querySelector(".screen").classList.toggle("has-meet", list.length > 0);
+  const screen = document.querySelector(".screen");
+  screen.classList.toggle("has-meet", list.length > 0);
+  screen.classList.toggle("welcome", list.length > 0 && list[0].phase === "welcome");
   if (!list.length) {
     label.textContent = "Møterom";
     whenEl.textContent = ""; whenEl.classList.remove("soon");
