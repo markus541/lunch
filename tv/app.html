@@ -301,9 +301,10 @@ body {
 
 <script>
 // ---- Innstillinger (endres her) ----
-const APP_VERSION = "1.16.0";
+const APP_VERSION = "1.17.0";
 const CONFIG = {
-  // Samme logikk som lunch_notify.py: hele uker siden mandag i uke 17, 2026
+  // Lunsjrotasjonen leses fra tv/lunsj.json. Listen under brukes bare til fila er lastet.
+  lunchUrl: "https://raw.githubusercontent.com/markus541/lunch/main/tv/lunsj.json",
   lunchStart: "2026-04-20",
   lunch: [
     ["Torbjørn", "Gry"],
@@ -384,13 +385,27 @@ function renderClock() {
   document.getElementById("week").textContent = isoWeek(now);
 }
 
+// Hele uker siden «start», modulo antall par. Parene kan være «A & B» eller ["A", "B"].
+const LUNCH = { start: CONFIG.lunchStart, list: CONFIG.lunch };
 function renderLunch() {
-  const n = CONFIG.lunch.length;
-  const start = new Date(CONFIG.lunchStart + "T00:00:00");
+  const n = LUNCH.list.length;
+  if (!n) return;
+  const start = new Date(LUNCH.start + "T00:00:00");
   const weeks = Math.floor(Math.round((startOfDay(new Date()) - start) / DAY) / 7);
-  const pick = w => CONFIG.lunch[((w % n) + n) % n].join(" & ");
+  const pick = w => { const p = LUNCH.list[((w % n) + n) % n]; return Array.isArray(p) ? p.join(" & ") : String(p); };
   document.getElementById("lunchNow").textContent = pick(weeks);
   document.getElementById("lunchNext").textContent = "Neste uke: " + pick(weeks + 1);
+}
+function loadLunch() {
+  fetch(CONFIG.lunchUrl + "?t=" + Date.now(), { cache: "no-store" })
+    .then(r => r.json())
+    .then(j => {
+      if (!j || !Array.isArray(j.par) || !j.par.length) return;
+      LUNCH.list = j.par;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(j.start || "")) LUNCH.start = j.start;
+      renderLunch();
+    })
+    .catch(() => {});
 }
 
 // ---- Nedtellinger: lønningspils (automatisk) + datoer fra tv/nedtelling.json ----
@@ -865,12 +880,14 @@ tick();
 setInterval(tick, 10000);
 startSlides();
 loadCountdowns();
+loadLunch();
 loadGigs();
 loadWeather();
 setInterval(loadWeather, CONFIG.weatherMinutes * 60000);
 setInterval(loadGigs, 15 * 60000);
 setInterval(rotateGig, CONFIG.gigSeconds * 1000);
 setInterval(loadCountdowns, 15 * 60000);
+setInterval(loadLunch, 15 * 60000);
 loadMeetings();
 setInterval(loadMeetings, CONFIG.meetingsRefreshMinutes * 60000);
 setInterval(rotateMeeting, 1000);

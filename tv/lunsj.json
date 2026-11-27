@@ -1,0 +1,11 @@
+{
+  "forklaring": "Første par i lista har lunsj uka som starter mandag «start». Deretter ett par per uke, og så forfra. Endrer dere rekkefølgen eller antall par, sett «start» til mandagen i uka der første par skal ha lunsj.",
+  "start": "2026-04-20",
+  "par": [
+    "Torbjørn & Gry",
+    "Thomas & Torgeir",
+    "Espen & Mary Ellen",
+    "Øyvind & Lise",
+    "Markus & Guri"
+  ]
+}
