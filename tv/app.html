@@ -337,7 +337,7 @@ body.jul .eq i { background: linear-gradient(0deg, #c9953a, #f6dc8f); }
 
 <script>
 // ---- Innstillinger (endres her) ----
-const APP_VERSION = "1.19.0";
+const APP_VERSION = "1.19.1";
 const CONFIG = {
   // Lunsjrotasjonen leses fra tv/lunsj.json. Listen under brukes bare til fila er lastet.
   lunchUrl: "https://raw.githubusercontent.com/markus541/lunch/main/tv/lunsj.json",
@@ -372,6 +372,9 @@ const CONFIG = {
   snowTo: "12-26",
   julFrom: "12-01",            // julefarger og gullstrek med stjerner rundt boksene
   julTo: "12-26",
+  // Videoer i lysbildene: lengste tillatte spilletid, og videoer med «peis» i filnavnet går i løkke så lenge
+  videoMaxSeconds: 300,
+  peisMinutes: 5,
   // Julekalender: dato, klokkeslett, navn og bilde per luke (bildene i tv/julekalender/)
   julekalenderUrl: "https://raw.githubusercontent.com/markus541/lunch/main/tv/julekalender.json",
   julekalenderPapir: "https://raw.githubusercontent.com/markus541/lunch/main/tv/julekalender/gavepapir.webp",
@@ -635,9 +638,13 @@ function showSlide() {
     if (SLIDES.k === 0) shuffleSlides(cur);   // ny tilfeldig rekkefølge for hver runde
     showSlide();
   };
-  if (v) {
-    v.onended = next;
-    SLIDES.timer = setTimeout(next, 90000); // sikkerhetsnett for lange/ødelagte videoer
+  if (v && cur.getAttribute("data-loop")) {
+    // Peis o.l.: spilles om igjen i CONFIG.peisMinutes minutter
+    v.loop = true; v.onended = null;
+    SLIDES.timer = setTimeout(next, CONFIG.peisMinutes * 60000);
+  } else if (v) {
+    v.loop = false; v.onended = next;
+    SLIDES.timer = setTimeout(next, CONFIG.videoMaxSeconds * 1000); // sikkerhetsnett for lange/ødelagte videoer
   } else if (list.length > 1) {
     SLIDES.timer = setTimeout(next, CONFIG.slideSeconds * 1000);
   }
@@ -652,6 +659,7 @@ function mediaSlide(file) {
     v.setAttribute("data-src", file.download_url + "?v=" + file.sha);
     v.muted = true; v.playsInline = true; v.preload = "none";
     v.setAttribute("muted", ""); v.setAttribute("playsinline", "");
+    if (/peis/i.test(file.name)) s.setAttribute("data-loop", "1");
     s.appendChild(v);
   } else {
     const img = document.createElement("img");
