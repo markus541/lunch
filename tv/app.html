@@ -238,6 +238,29 @@ body.jul .bar i { background: linear-gradient(90deg, #c9953a, #f6dc8f 60%, #e3bc
 body.jul .eq i { background: linear-gradient(0deg, #c9953a, #f6dc8f); }
 #julRammer { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 9; pointer-events: none; }
 #julRammer svg { position: absolute; overflow: visible; }
+
+/* Julekalender: gavepakke i lysbildeboksen, åpnes til fast tid og viser hvem som vant luka */
+.jk { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 4; overflow: hidden; display: none; background: #2c0b10; }
+.jk.on { display: block; }
+.jk-vis { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; background-size: cover; background-position: center 30%; }
+.jk-vis::after { content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background: linear-gradient(180deg, rgba(30,6,10,0) 35%, rgba(30,6,10,0.85) 100%); }
+.jk-vis .jk-hvem { position: absolute; left: 2.6vw; bottom: 2.4vw; z-index: 2; }
+.jk-vis .jk-luke { font-family: var(--mono); font-size: 1.05vw; letter-spacing: 0.14em; text-transform: uppercase; color: #f3dfb0; }
+.jk-vis .jk-navn { font-family: var(--display); font-weight: 800; font-size: 5.4vw; line-height: 1; letter-spacing: -0.02em; margin-top: 0.6vh;
+  background: linear-gradient(180deg, #fff0b8 0%, #f2cf74 35%, #c9953a 70%, #e9c46a 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.jk-papir { position: absolute; left: 0; width: 100%; z-index: 1; background-color: #02402f; background-repeat: no-repeat;
+  transition: transform 2.2s cubic-bezier(.6,0,.2,1); }
+.jk-papir.t { top: 0; }
+.jk-papir.b { bottom: 0; }
+.jk-skilt { position: absolute; left: 60%; bottom: 4.6vw; z-index: 3; text-align: left; transition: opacity 0.6s ease; }
+.jk-skilt b { display: block; font-family: var(--display); font-weight: 800; font-size: 5.2vw; line-height: 1.05; letter-spacing: -0.02em;
+  background: linear-gradient(180deg, #fff0b8 0%, #f2cf74 35%, #c9953a 70%, #e9c46a 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.jk-skilt span { display: block; margin-top: 1vh; font-size: 1.5vw; color: #f3dfb0; }
+.jk.apen .jk-papir.t { transform: translateY(-102%); }
+.jk.apen .jk-papir.b { transform: translateY(102%); }
+.jk.apen .jk-skilt { opacity: 0; }
+.jk.ferdig .jk-papir, .jk.ferdig .jk-skilt { display: none; }
 </style>
 </head>
 <body>
@@ -314,7 +337,7 @@ body.jul .eq i { background: linear-gradient(0deg, #c9953a, #f6dc8f); }
 
 <script>
 // ---- Innstillinger (endres her) ----
-const APP_VERSION = "1.18.0";
+const APP_VERSION = "1.19.0";
 const CONFIG = {
   // Lunsjrotasjonen leses fra tv/lunsj.json. Listen under brukes bare til fila er lastet.
   lunchUrl: "https://raw.githubusercontent.com/markus541/lunch/main/tv/lunsj.json",
@@ -349,6 +372,9 @@ const CONFIG = {
   snowTo: "12-26",
   julFrom: "12-01",            // julefarger og gullstrek med stjerner rundt boksene
   julTo: "12-26",
+  // Julekalender: dato, klokkeslett, navn og bilde per luke (bildene i tv/julekalender/)
+  julekalenderUrl: "https://raw.githubusercontent.com/markus541/lunch/main/tv/julekalender.json",
+  julekalenderPapir: "https://raw.githubusercontent.com/markus541/lunch/main/tv/julekalender/gavepapir.webp",
   // Julenissen hilser i lysbildeboksen hvert time (på dette minuttet) i snøperioden
   santaWebm: "https://raw.githubusercontent.com/markus541/lunch/main/tv/jul/nisse.webm",
   santaWebp: "https://raw.githubusercontent.com/markus541/lunch/main/tv/jul/nisse.webp",
@@ -643,12 +669,18 @@ function shuffleSlides(last) {
   }
   if (last && a.length > 1 && a[0] === last) { const t = a[0]; a[0] = a[1]; a[1] = t; }
 }
+// I juleperioden (julFrom–julTo) brukes tv/jule-slides hvis den har bilder, ellers tv/slides
+function slideFiles(kind) {
+  return getListing(kind, CONFIG.slidesApi.replace("tv/slides", "tv/" + kind))
+    .then(items => (Array.isArray(items) ? items : [])
+      .filter(f => f.type === "file" && (IMG_RE.test(f.name) || VID_RE.test(f.name))))
+    .catch(() => []);
+}
 function loadSlides() {
-  getListing("slides", CONFIG.slidesApi)
+  (julOn() ? slideFiles("jule-slides") : Promise.resolve([]))
+    .then(jul => jul.length ? jul : slideFiles("slides"))
     .then(items => {
-      const files = (Array.isArray(items) ? items : [])
-        .filter(f => f.type === "file" && (IMG_RE.test(f.name) || VID_RE.test(f.name)))
-        .sort((a, b) => a.name.localeCompare(b.name, "nb"));
+      const files = items.slice().sort((a, b) => a.name.localeCompare(b.name, "nb"));
       const sig = files.map(f => f.sha).join(",");
       if (!files.length || sig === SLIDES.signature) return;
       SLIDES.signature = sig;
@@ -836,7 +868,7 @@ function renderMeeting() {
   dots.innerHTML = "";
   const screen = document.querySelector(".screen");
   screen.classList.toggle("has-meet", list.length > 0);
-  screen.classList.toggle("welcome", list.length > 0 && list[0].phase === "welcome");
+  screen.classList.toggle("welcome", list.length > 0 && list[0].phase === "welcome" && !jkAktiv());
   renderJul();
   if (!list.length) {
     label.textContent = "Møterom";
@@ -891,6 +923,82 @@ function loadMeetings() {
     .catch(() => {});
 }
 
+// ---- Julekalender: pakke i lysbildeboksen fra «pakke», åpnes ved «apnes», bildet står til «slutt» ----
+// tv/julekalender.json: [{ "dato": "2026-12-01", "pakke": "12:00", "apnes": "12:15", "slutt": "12:30", "navn": "Gry", "bilde": "slides/gry.jpg" }]
+// Valgfritt: "overskrift" (tekst på pakken i stedet for «Luke N») og "tekst" (linja over navnet i stedet for «Luke N går til»)
+const JK = { list: [], fase: "", el: null };
+function jkMinutt(hhmm) { const p = String(hhmm || "").split(":"); return (+p[0]) * 60 + (+p[1] || 0); }
+function jkIdag() {
+  const now = new Date(), d = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
+  const t = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+  // Flere oppføringer samme dag er lov (f.eks. frokost om morgenen og luke til lunsj)
+  for (const e of JK.list.filter(x => x && x.dato === d)) {
+    const a = jkMinutt(e.pakke || "12:00"), b = jkMinutt(e.apnes || "12:15"), c = jkMinutt(e.slutt || "12:30");
+    const fase = t >= a && t < b ? "pakke" : t >= b && t < c ? "vis" : "";
+    if (fase) return { e: e, fase: fase, igjen: Math.ceil(b - t), sidenApning: (t - b) * 60 };
+  }
+  return null;
+}
+function jkAktiv() { return !!jkIdag(); }
+function jkBygg() {
+  const box = document.querySelector(".slides");
+  const el = document.createElement("div");
+  el.className = "jk";
+  el.innerHTML = '<div class="jk-vis"><div class="jk-hvem"><div class="jk-luke"></div><div class="jk-navn"></div></div></div>' +
+    '<div class="jk-papir t"></div><div class="jk-papir b"></div>' +
+    '<div class="jk-skilt"><b></b><span></span></div>';
+  box.appendChild(el);
+  JK.el = el;
+}
+function jkPapir(el) {
+  const W = el.offsetWidth, H = el.offsetHeight;
+  if (!W || el.getAttribute("data-wh") === W + "x" + H) return;
+  el.setAttribute("data-wh", W + "x" + H);
+  const bw = Math.max(W, H * 2), bh = bw / 2, kutt = Math.round(H * 0.326);
+  const t = el.querySelector(".jk-papir.t"), b = el.querySelector(".jk-papir.b");
+  [t, b].forEach(p => { p.style.backgroundImage = "url(\"" + CONFIG.julekalenderPapir + "\")"; p.style.backgroundSize = bw + "px " + bh + "px"; });
+  t.style.height = kutt + "px"; t.style.backgroundPosition = "0 0";
+  b.style.height = (H - kutt) + "px"; b.style.backgroundPosition = "0 " + (-kutt) + "px";
+}
+function renderJulekalender() {
+  if (!JK.el) jkBygg();
+  const el = JK.el, n = jkIdag(), fase = n ? n.fase : "";
+  el.classList.toggle("on", !!fase);
+  if (n) {
+    const dag = +n.e.dato.slice(8, 10);
+    const tittel = n.e.overskrift || "Luke " + dag, tb = el.querySelector(".jk-skilt b");
+    tb.textContent = tittel;
+    tb.style.fontSize = tittel.length > 9 ? Math.max(2.4, 5.2 * 9 / tittel.length * 0.95).toFixed(2) + "vw" : "";
+    el.querySelector(".jk-skilt span").textContent = "Åpnes kl. " + (n.e.apnes || "12:15").replace(":", ".");
+    jkPapir(el);
+    el.querySelector(".jk-luke").textContent = n.e.tekst || "Luke " + dag + " går til";
+    el.querySelector(".jk-navn").textContent = (n.e.navn || "") + "!";
+    const url = n.e.bilde ? CONFIG.rawBase + n.e.bilde.split("/").map(encodeURIComponent).join("/") : "";
+    const vis = el.querySelector(".jk-vis");
+    if (vis.getAttribute("data-url") !== url) { vis.setAttribute("data-url", url); vis.style.backgroundImage = url ? "url(\"" + url + "\")" : ""; }
+  }
+  if (fase !== JK.fase) {
+    const forrige = JK.fase;
+    JK.fase = fase;
+    el.classList.remove("apen", "ferdig");
+    if (fase === "vis") {
+      // Åpningen spilles bare når vi var med på pakke-fasen eller er rett etter åpningstidspunktet
+      if (forrige === "pakke" || (n && n.sidenApning < 20)) {
+        el.offsetWidth;
+        el.classList.add("apen");
+        setTimeout(() => { if (JK.fase === "vis") el.classList.add("ferdig"); }, 2600);
+      } else el.classList.add("apen", "ferdig");
+    }
+    renderMeeting();
+  }
+}
+function loadJulekalender() {
+  fetch(CONFIG.julekalenderUrl + "?t=" + Date.now(), { cache: "no-store" })
+    .then(r => r.json())
+    .then(list => { if (Array.isArray(list)) { JK.list = list; renderJulekalender(); } })
+    .catch(() => {});
+}
+
 // ---- Jul: gullstrek med stjerner rundt hver boks (tegnes på nytt når oppsettet endres) ----
 const JUL = { sig: "" };
 const JUL_STJERNER = { clock: ["t", "trio"], slides: ["t", "en8"], gig: ["br", "en"], pils: ["b", "trio"], lunch: ["tr", "rute"], music: ["bl", "trio"], meet: ["t", "en8"] };
@@ -937,6 +1045,9 @@ function tick() { renderClock(); renderLunch(); renderPils(); renderSnow(); rend
 tick();
 setInterval(tick, 10000);
 startSlides();
+loadJulekalender();
+setInterval(loadJulekalender, 10 * 60000);
+setInterval(renderJulekalender, 1000);
 loadCountdowns();
 loadLunch();
 loadGigs();
