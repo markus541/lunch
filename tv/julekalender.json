@@ -1,15 +1,15 @@
 [
-  {"dato": "2026-12-01", "pakke": "07:45", "apnes": "08:00", "slutt": "08:30", "overskrift": "Adventsfrokost", "tekst": "Velkommen til", "navn": "Adventsfrokost", "bilde": "julekalender/winter-wonderland.jpg"},
-  {"dato": "2026-12-01", "pakke": "12:00", "apnes": "12:15", "slutt": "12:30", "navn": "Markus", "bilde": "slides/markus.jpg"},
-  {"dato": "2026-12-03", "pakke": "12:00", "apnes": "12:15", "slutt": "12:30", "navn": "Torgeir", "bilde": "slides/torgeir.jpg"},
-  {"dato": "2026-12-04", "pakke": "12:00", "apnes": "12:15", "slutt": "12:30", "navn": "Guri", "bilde": "slides/guri.jpg"},
-  {"dato": "2026-12-07", "pakke": "12:00", "apnes": "12:15", "slutt": "12:30", "navn": "Øyvind", "bilde": "slides/oyvind.jpg"},
-  {"dato": "2026-12-08", "pakke": "12:00", "apnes": "12:15", "slutt": "12:30", "navn": "Espen", "bilde": "slides/espen.jpg"},
-  {"dato": "2026-12-09", "pakke": "12:00", "apnes": "12:15", "slutt": "12:30", "navn": "Gry", "bilde": "slides/gry.jpg"},
-  {"dato": "2026-12-10", "pakke": "12:00", "apnes": "12:15", "slutt": "12:30", "navn": "Anders", "bilde": "slides/anders.jpg"},
-  {"dato": "2026-12-11", "pakke": "12:00", "apnes": "12:15", "slutt": "12:30", "navn": "Thomas", "bilde": "slides/thomas.jpg"},
-  {"dato": "2026-12-14", "pakke": "12:00", "apnes": "12:15", "slutt": "12:30", "navn": "Mary Ellen", "bilde": "slides/maryellen.jpg"},
-  {"dato": "2026-12-15", "pakke": "12:00", "apnes": "12:15", "slutt": "12:30", "navn": "Ole Martin", "bilde": "slides/olemartin.jpg"},
-  {"dato": "2026-12-16", "pakke": "12:00", "apnes": "12:15", "slutt": "12:30", "navn": "Torbjørn", "bilde": "slides/torbjorn.jpg"},
-  {"dato": "2026-12-17", "pakke": "12:00", "apnes": "12:15", "slutt": "12:30", "navn": "Lise", "bilde": "slides/lise.jpg"}
+  {"dato": "2026-12-01", "pakke": "07:45", "apnes": "08:00", "slutt": "08:30", "overskrift": "Adventsfrokost", "tekst": "Velkommen til", "navn": "Adventsfrokost", "bilde": "jule-slides/Winter Wonderland.png"},
+  {"dato": "2026-12-01", "pakke": "12:00", "apnes": "12:15", "slutt": "12:30", "navn": "Markus", "bilde": "jule-slides/markus.png"},
+  {"dato": "2026-12-03", "pakke": "12:00", "apnes": "12:15", "slutt": "12:30", "navn": "Torgeir", "bilde": "jule-slides/torgeir.png"},
+  {"dato": "2026-12-04", "pakke": "12:00", "apnes": "12:15", "slutt": "12:30", "navn": "Guri", "bilde": "jule-slides/guri.png"},
+  {"dato": "2026-12-07", "pakke": "12:00", "apnes": "12:15", "slutt": "12:30", "navn": "Øyvind", "bilde": "jule-slides/oyvind.png"},
+  {"dato": "2026-12-08", "pakke": "12:00", "apnes": "12:15", "slutt": "12:30", "navn": "Espen", "bilde": "jule-slides/espen.png"},
+  {"dato": "2026-12-09", "pakke": "12:00", "apnes": "12:15", "slutt": "12:30", "navn": "Gry", "bilde": "jule-slides/gry.png"},
+  {"dato": "2026-12-10", "pakke": "12:00", "apnes": "12:15", "slutt": "12:30", "navn": "Anders", "bilde": "jule-slides/anders.png"},
+  {"dato": "2026-12-11", "pakke": "12:00", "apnes": "12:15", "slutt": "12:30", "navn": "Thomas", "bilde": "jule-slides/thomas.png"},
+  {"dato": "2026-12-14", "pakke": "12:00", "apnes": "12:15", "slutt": "12:30", "navn": "Mary Ellen", "bilde": "jule-slides/maryellen.png"},
+  {"dato": "2026-12-15", "pakke": "12:00", "apnes": "12:15", "slutt": "12:30", "navn": "Ole Martin", "bilde": "jule-slides/olemartin.png"},
+  {"dato": "2026-12-16", "pakke": "12:00", "apnes": "12:15", "slutt": "12:30", "navn": "Torbjørn", "bilde": "jule-slides/torbjorn.png"},
+  {"dato": "2026-12-17", "pakke": "12:00", "apnes": "12:15", "slutt": "12:30", "navn": "Lise", "bilde": "jule-slides/lise.png"}
 ]
