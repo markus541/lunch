@@ -225,6 +225,19 @@ body {
 .meet-when.soon { color: var(--buoy); }
 .meet-title { font-family: var(--display); font-weight: 800; font-size: 2.7vw; line-height: 1; letter-spacing: -0.01em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .meet-meta { margin-top: 1vh; font-size: 1.1vw; color: #d9e6e8; }
+
+/* Jul (julFrom–julTo): rød bakgrunn, burgunder bokser, gull i stedet for gult, gullstrek med stjerner rundt boksene */
+body.jul { --bg: #4a070c; --tile: #2c0b10; --tile-2: #360e15; --line: #6a242c80; --muted: #d8b9b4; --accent: #e3bc63; --buoy: #e9c46a;
+  background: radial-gradient(130% 100% at 50% 0%, #a3121c 0%, #6e0a12 50%, #3a0509 100%); }
+body.jul .gig::before { background: linear-gradient(180deg, rgba(44,11,16,0.3) 0%, rgba(44,11,16,0.92) 78%); }
+body.jul .pils.has-img::before { background: linear-gradient(20deg, rgba(44,11,16,0.92) 0%, rgba(44,11,16,0.6) 45%, rgba(44,11,16,0.15) 100%); }
+body.jul .count b, body.jul .weather .temp, body.jul .gig-meta b, body.jul .week, body.jul .week b, body.jul .meet-when.soon {
+  background: linear-gradient(180deg, #fff0b8 0%, #f2cf74 35%, #c9953a 70%, #e9c46a 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
+body.jul .bar i { background: linear-gradient(90deg, #c9953a, #f6dc8f 60%, #e3bc63); }
+body.jul .eq i { background: linear-gradient(0deg, #c9953a, #f6dc8f); }
+#julRammer { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 9; pointer-events: none; }
+#julRammer svg { position: absolute; overflow: visible; }
 </style>
 </head>
 <body>
@@ -301,7 +314,7 @@ body {
 
 <script>
 // ---- Innstillinger (endres her) ----
-const APP_VERSION = "1.17.0";
+const APP_VERSION = "1.18.0";
 const CONFIG = {
   // Lunsjrotasjonen leses fra tv/lunsj.json. Listen under brukes bare til fila er lastet.
   lunchUrl: "https://raw.githubusercontent.com/markus541/lunch/main/tv/lunsj.json",
@@ -334,6 +347,8 @@ const CONFIG = {
   // Snøfall på skjermen i denne perioden (måned-dag, begge dager med)
   snowFrom: "12-01",
   snowTo: "12-26",
+  julFrom: "12-01",            // julefarger og gullstrek med stjerner rundt boksene
+  julTo: "12-26",
   // Julenissen hilser i lysbildeboksen hvert time (på dette minuttet) i snøperioden
   santaWebm: "https://raw.githubusercontent.com/markus541/lunch/main/tv/jul/nisse.webm",
   santaWebp: "https://raw.githubusercontent.com/markus541/lunch/main/tv/jul/nisse.webp",
@@ -822,6 +837,7 @@ function renderMeeting() {
   const screen = document.querySelector(".screen");
   screen.classList.toggle("has-meet", list.length > 0);
   screen.classList.toggle("welcome", list.length > 0 && list[0].phase === "welcome");
+  renderJul();
   if (!list.length) {
     label.textContent = "Møterom";
     whenEl.textContent = ""; whenEl.classList.remove("soon");
@@ -875,7 +891,49 @@ function loadMeetings() {
     .catch(() => {});
 }
 
-function tick() { renderClock(); renderLunch(); renderPils(); renderSnow(); renderMeeting(); }
+// ---- Jul: gullstrek med stjerner rundt hver boks (tegnes på nytt når oppsettet endres) ----
+const JUL = { sig: "" };
+const JUL_STJERNER = { clock: ["t", "trio"], slides: ["t", "en8"], gig: ["br", "en"], pils: ["b", "trio"], lunch: ["tr", "rute"], music: ["bl", "trio"], meet: ["t", "en8"] };
+function julOn() {
+  const now = new Date(), md = pad(now.getMonth() + 1) + "-" + pad(now.getDate());
+  return md >= CONFIG.julFrom && md <= CONFIG.julTo;
+}
+function renderJul() {
+  const on = julOn();
+  document.body.classList.toggle("jul", on);
+  let box = document.getElementById("julRammer");
+  if (!on) { if (box) box.remove(); JUL.sig = ""; return; }
+  if (!box) { box = document.createElement("div"); box.id = "julRammer"; document.body.appendChild(box); }
+  const tiles = [].slice.call(document.querySelectorAll(".screen > .tile")).filter(t => t.offsetWidth > 0);
+  const rects = tiles.map(t => t.getBoundingClientRect());
+  const sig = innerWidth + "|" + rects.map(r => [r.left, r.top, r.width, r.height].map(Math.round).join(",")).join(";");
+  if (sig === JUL.sig) return;
+  JUL.sig = sig;
+  const S4 = "M0,-1 C0.12,-0.12 0.12,-0.12 1,0 C0.12,0.12 0.12,0.12 0,1 C-0.12,0.12 -0.12,0.12 -1,0 C-0.12,-0.12 -0.12,-0.12 0,-1Z";
+  const vw = innerWidth / 100, sw = 2.2, P = 20, s = 0.62 * vw, rad = 1.2 * vw;
+  box.innerHTML = tiles.map((tile, n) => {
+    const r = rects[n], W = r.width, H = r.height, id = "j" + n;
+    const key = Object.keys(JUL_STJERNER).filter(k => tile.classList.contains(k))[0];
+    const o = JUL_STJERNER[key] || ["t", "en"], hvor = o[0], m = o[1];
+    const cx = hvor.indexOf("l") > 0 ? 5 * s : hvor.indexOf("r") > 0 ? W - 5 * s : W / 2;
+    const cy = hvor[0] === "b" ? H : 0;
+    const st = m === "trio" ? [[cx - 2.6 * s, cy, s * 0.8, 4], [cx, cy, s * 1.35, 8], [cx + 2.6 * s, cy, s * 0.8, 4]]
+      : m === "en8" ? [[cx, cy, s * 1.5, 8]] : m === "rute" ? [[cx, cy, s * 1.4, 0]] : [[cx, cy, s * 1.1, 4]];
+    const gap = m === "trio" ? 4.6 * s : 2.4 * s;
+    const fill = 'fill="url(#g' + id + ')"';
+    const stars = st.map(a => a[3] === 0
+      ? '<path d="M' + a[0] + "," + (a[1] - a[2]) + " L" + (a[0] + a[2] * 0.55) + "," + a[1] + " L" + a[0] + "," + (a[1] + a[2]) + " L" + (a[0] - a[2] * 0.55) + "," + a[1] + 'Z" ' + fill + "/>"
+      : '<path transform="translate(' + a[0] + "," + a[1] + ") scale(" + a[2] + ')" d="' + S4 + '" ' + fill + "/>" +
+        (a[3] === 8 ? '<path transform="translate(' + a[0] + "," + a[1] + ") rotate(45) scale(" + a[2] * 0.62 + ')" d="' + S4 + '" ' + fill + "/>" : "")).join("");
+    return '<svg style="left:' + (r.left - P) + "px;top:" + (r.top - P) + "px;width:" + (W + 2 * P) + "px;height:" + (H + 2 * P) + 'px" viewBox="' + (-P) + " " + (-P) + " " + (W + 2 * P) + " " + (H + 2 * P) + '" xmlns="http://www.w3.org/2000/svg">' +
+      '<defs><linearGradient id="g' + id + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbe7a6"/><stop offset="0.45" stop-color="#e2b95c"/><stop offset="1" stop-color="#b8862e"/></linearGradient>' +
+      '<mask id="m' + id + '"><rect x="' + (-P) + '" y="' + (-P) + '" width="' + (W + 2 * P) + '" height="' + (H + 2 * P) + '" fill="#fff"/><rect x="' + (cx - gap) + '" y="' + (cy - 2 * s) + '" width="' + 2 * gap + '" height="' + 4 * s + '" fill="#000"/></mask></defs>' +
+      '<rect x="' + sw / 2 + '" y="' + sw / 2 + '" width="' + (W - sw) + '" height="' + (H - sw) + '" rx="' + rad + '" fill="none" stroke="url(#g' + id + ')" stroke-width="' + sw + '" mask="url(#m' + id + ')"/>' +
+      stars + "</svg>";
+  }).join("");
+}
+
+function tick() { renderClock(); renderLunch(); renderPils(); renderSnow(); renderMeeting(); renderJul(); }
 tick();
 setInterval(tick, 10000);
 startSlides();
