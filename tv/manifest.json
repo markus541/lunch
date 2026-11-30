@@ -117,6 +117,12 @@
    "sha": "438f4d82c133f39766b6e640fcbd0e2206bfe9b1"
   }
  ],
+ "jule-slides": [
+  {
+   "name": "LES-MEG.md",
+   "sha": "d96404a8220f48e7ac1dcb6bfdad93d4d83efee7"
+  }
+ ],
  "nedtelling": [
   {
    "name": "avgjorelse-pa-microsoft-vs-google.webp",
