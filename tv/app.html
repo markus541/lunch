@@ -111,6 +111,12 @@ body {
 .dots i { width: 0.6vw; height: 0.6vw; min-width: 6px; min-height: 6px; border-radius: 50%; background: #ffffff40; }
 .dots i.on { background: #fff; }
 #dots { display: none; }   /* prikkene i lysbildeboksen er skjult (for mange bilder) */
+/* Live-strøm (YouTube) som lysbilde: litt forstørret så YouTube-tittel og kanter havner utenfor */
+.slide.live iframe { position: absolute; top: -8%; left: -8%; width: 116%; height: 116%; border: 0; pointer-events: none; }
+.slide.live .live-merke { position: absolute; left: 2.2vw; bottom: 2vw; z-index: 2; display: flex; align-items: center;
+  background: rgba(0,0,0,0.55); border-radius: 99px; padding: 0.5vw 1.2vw; font-family: var(--mono); font-size: 0.95vw; letter-spacing: 0.08em; color: #fff; }
+.slide.live .live-merke i { width: 0.7vw; height: 0.7vw; border-radius: 50%; background: #ff3b3b; margin-right: 0.7vw; animation: livepuls 1.6s ease-in-out infinite; }
+@keyframes livepuls { 50% { opacity: 0.3; } }
 
 /* Lunsj */
 .lunch { grid-column: 1 / 3; grid-row: 5 / 7; }
@@ -337,7 +343,7 @@ body.jul .eq i { background: linear-gradient(0deg, #c9953a, #f6dc8f); }
 
 <script>
 // ---- Innstillinger (endres her) ----
-const APP_VERSION = "1.19.1";
+const APP_VERSION = "1.19.2";
 const CONFIG = {
   // Lunsjrotasjonen leses fra tv/lunsj.json. Listen under brukes bare til fila er lastet.
   lunchUrl: "https://raw.githubusercontent.com/markus541/lunch/main/tv/lunsj.json",
@@ -375,6 +381,7 @@ const CONFIG = {
   // Videoer i lysbildene: lengste tillatte spilletid, og videoer med «peis» i filnavnet går i løkke så lenge
   videoMaxSeconds: 300,
   peisMinutes: 5,
+  liveSeconds: 120,            // live-strømmer (.live-filer) vises så lenge
   // Julekalender: dato, klokkeslett, navn og bilde per luke (bildene i tv/julekalender/)
   julekalenderUrl: "https://raw.githubusercontent.com/markus541/lunch/main/tv/julekalender.json",
   julekalenderPapir: "https://raw.githubusercontent.com/markus541/lunch/main/tv/julekalender/gavepapir.webp",
@@ -607,6 +614,8 @@ function loadGigs() {
 const SLIDES = { box: null, dots: null, list: [], k: 0, timer: null, signature: "" };
 const IMG_RE = /\.(jpe?g|png|webp|gif)$/i;
 const VID_RE = /\.(mp4|webm|mov)$/i;
+// Live-strøm: en tekstfil som slutter på .live. Første linje = YouTube-lenke, andre linje = tekst på skjermen (valgfri)
+const LIVE_RE = /\.live$/i;
 
 function buildDots() {
   SLIDES.dots.innerHTML = "";
@@ -621,6 +630,7 @@ function showSlide() {
   list.forEach((s, j) => {
     const on = j === SLIDES.k;
     s.classList.toggle("on", on);
+    if (s.classList.contains("live")) { liveSlide(s, on); return; }
     const v = s.querySelector("video");
     if (!v) return;
     if (on) {
@@ -642,6 +652,8 @@ function showSlide() {
     // Peis o.l.: spilles om igjen i CONFIG.peisMinutes minutter
     v.loop = true; v.onended = null;
     SLIDES.timer = setTimeout(next, CONFIG.peisMinutes * 60000);
+  } else if (cur.classList.contains("live")) {
+    SLIDES.timer = setTimeout(next, CONFIG.liveSeconds * 1000);
   } else if (v) {
     v.loop = false; v.onended = next;
     SLIDES.timer = setTimeout(next, CONFIG.videoMaxSeconds * 1000); // sikkerhetsnett for lange/ødelagte videoer
@@ -650,9 +662,37 @@ function showSlide() {
   }
 }
 
+// Live-strøm: lenka leses fra .live-fila når lysbildet vises, og spilleren fjernes igjen når det går videre
+function liveSlide(s, on) {
+  const f = s.querySelector("iframe");
+  if (!on) { if (f) f.remove(); return; }
+  if (f) return;
+  const start = id => {
+    if (!id || !s.classList.contains("on") || s.querySelector("iframe")) return;
+    const ifr = document.createElement("iframe");
+    ifr.setAttribute("allow", "autoplay; encrypted-media");
+    ifr.src = "https://www.youtube-nocookie.com/embed/" + id + "?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&iv_load_policy=3&disablekb=1&fs=0";
+    s.insertBefore(ifr, s.firstChild);
+  };
+  if (s.getAttribute("data-id")) return start(s.getAttribute("data-id"));
+  fetch(s.getAttribute("data-src"), { cache: "no-store" }).then(r => r.text()).then(t => {
+    const lines = t.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+    const m = /(?:v=|youtu\.be\/|embed\/|live\/)([A-Za-z0-9_-]{11})/.exec(lines[0] || "") || /^([A-Za-z0-9_-]{11})$/.exec(lines[0] || "");
+    if (!m) return;
+    s.setAttribute("data-id", m[1]);
+    if (lines[1]) s.querySelector(".live-merke span").textContent = lines[1];
+    start(m[1]);
+  }).catch(() => {});
+}
 function mediaSlide(file) {
   const s = document.createElement("div");
   s.className = "slide media";
+  if (LIVE_RE.test(file.name)) {
+    s.classList.add("live");
+    s.setAttribute("data-src", file.download_url + "?v=" + file.sha);
+    s.innerHTML = '<div class="live-merke"><i></i><span>LIVE</span></div>';
+    return s;
+  }
   if (VID_RE.test(file.name)) {
     // Videoen lastes først når den vises, og slippes etterpå, så TV-en bare spiller én om gangen
     const v = document.createElement("video");
@@ -681,7 +721,7 @@ function shuffleSlides(last) {
 function slideFiles(kind) {
   return getListing(kind, CONFIG.slidesApi.replace("tv/slides", "tv/" + kind))
     .then(items => (Array.isArray(items) ? items : [])
-      .filter(f => f.type === "file" && (IMG_RE.test(f.name) || VID_RE.test(f.name))))
+      .filter(f => f.type === "file" && (IMG_RE.test(f.name) || VID_RE.test(f.name) || LIVE_RE.test(f.name))))
     .catch(() => []);
 }
 function loadSlides() {
