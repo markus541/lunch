@@ -267,6 +267,25 @@ body.jul .eq i { background: linear-gradient(0deg, #c9953a, #f6dc8f); }
 .jk.apen .jk-papir.b { transform: translateY(102%); }
 .jk.apen .jk-skilt { opacity: 0; }
 .jk.ferdig .jk-papir, .jk.ferdig .jk-skilt { display: none; }
+/* Åpningen (v1.20): sløyfa vrikker og løsner, papiret rister og et lysglimt */
+.jk-sloyfe { position: absolute; z-index: 2; background-repeat: no-repeat; display: none; }
+.jk.delt .jk-sloyfe { display: block; }
+.jk.ferdig .jk-sloyfe { display: none; }
+.jk.snart .jk-sloyfe { animation: jkVrikk 1.1s ease-in-out infinite; }
+.jk.snart3 .jk-sloyfe { animation-duration: 0.42s; }
+@keyframes jkVrikk { 0%, 100% { transform: rotate(0deg) scale(1); } 25% { transform: rotate(-4deg) scale(1.04); } 75% { transform: rotate(4deg) scale(1.04); } }
+.jk.snart3 .jk-papir { animation: jkRist 0.16s linear infinite; }
+@keyframes jkRist { 0% { transform: translate(0, 0); } 25% { transform: translate(-3px, 1px); } 50% { transform: translate(2px, -2px); } 75% { transform: translate(-1px, 2px); } 100% { transform: translate(0, 0); } }
+.jk.spill .jk-sloyfe { animation: jkLos 1.7s cubic-bezier(.5,0,.6,1) forwards; }
+@keyframes jkLos { 0% { transform: scale(1) rotate(0deg); opacity: 1; } 22% { transform: scale(1.3) rotate(-8deg); opacity: 1; }
+  100% { transform: translate(-20%, -150%) scale(0.35) rotate(-50deg); opacity: 0; } }
+.jk.spill .jk-papir { transition-delay: 0.55s; }
+.jk-lys { position: absolute; left: 0; width: 100%; z-index: 2; opacity: 0; pointer-events: none;
+  background: radial-gradient(ellipse 60% 50% at 50% 50%, rgba(255,240,190,0.95) 0%, rgba(242,207,116,0.55) 35%, rgba(201,149,58,0) 72%); }
+.jk.spill .jk-lys { animation: jkLys 1.7s ease-out 0.45s both; }
+@keyframes jkLys { 0% { opacity: 0; transform: scaleY(0.15); } 30% { opacity: 1; transform: scaleY(1); } 100% { opacity: 0; transform: scaleY(1.8); } }
+.jk.spill .jk-hvem { animation: jkFram 1.1s cubic-bezier(.2,.8,.2,1) 1.7s both; }
+@keyframes jkFram { 0% { opacity: 0; transform: translateY(2vw) scale(0.85); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
 </style>
 </head>
 <body>
@@ -343,7 +362,7 @@ body.jul .eq i { background: linear-gradient(0deg, #c9953a, #f6dc8f); }
 
 <script>
 // ---- Innstillinger (endres her) ----
-const APP_VERSION = "1.19.2";
+const APP_VERSION = "1.20.0";
 const CONFIG = {
   // Lunsjrotasjonen leses fra tv/lunsj.json. Listen under brukes bare til fila er lastet.
   lunchUrl: "https://raw.githubusercontent.com/markus541/lunch/main/tv/lunsj.json",
@@ -385,6 +404,9 @@ const CONFIG = {
   // Julekalender: dato, klokkeslett, navn og bilde per luke (bildene i tv/julekalender/)
   julekalenderUrl: "https://raw.githubusercontent.com/markus541/lunch/main/tv/julekalender.json",
   julekalenderPapir: "https://raw.githubusercontent.com/markus541/lunch/main/tv/julekalender/gavepapir.webp",
+  julekalenderLyd: "https://raw.githubusercontent.com/markus541/lunch/main/tv/julekalender/jingle.mp3",   // valgfri jingle
+  julekalenderLydFor: 10.5,    // jinglen starter så mange sekunder før åpning (luka åpnes midt i jinglen, den spiller ferdig etterpå)
+  julekalenderVrikk: 10.5,     // sløyfa vrikker så mange sekunder før åpning
   // Julenissen hilser i lysbildeboksen hvert time (på dette minuttet) i snøperioden
   santaWebm: "https://raw.githubusercontent.com/markus541/lunch/main/tv/jul/nisse.webm",
   santaWebp: "https://raw.githubusercontent.com/markus541/lunch/main/tv/jul/nisse.webp",
@@ -983,7 +1005,7 @@ function jkIdag() {
   for (const e of JK.list.filter(x => x && x.dato === d)) {
     const a = jkMinutt(e.pakke || "12:00"), b = jkMinutt(e.apnes || "12:15"), c = jkMinutt(e.slutt || "12:30");
     const fase = t >= a && t < b ? "pakke" : t >= b && t < c ? "vis" : "";
-    if (fase) return { e: e, fase: fase, igjen: Math.ceil(b - t), sidenApning: (t - b) * 60 };
+    if (fase) return { e: e, fase: fase, igjen: Math.ceil(b - t), igjenSek: (b - t) * 60, sidenApning: (t - b) * 60 };
   }
   return null;
 }
@@ -993,7 +1015,7 @@ function jkBygg() {
   const el = document.createElement("div");
   el.className = "jk";
   el.innerHTML = '<div class="jk-vis"><div class="jk-hvem"><div class="jk-luke"></div><div class="jk-navn"></div></div></div>' +
-    '<div class="jk-papir t"></div><div class="jk-papir b"></div>' +
+    '<div class="jk-papir t"></div><div class="jk-papir b"></div><div class="jk-sloyfe"></div><div class="jk-lys"></div>' +
     '<div class="jk-skilt"><b></b><span></span></div>';
   box.appendChild(el);
   JK.el = el;
@@ -1004,10 +1026,66 @@ function jkPapir(el) {
   el.setAttribute("data-wh", W + "x" + H);
   const bw = Math.max(W, H * 2), bh = bw / 2, kutt = Math.round(H * 0.326);
   const t = el.querySelector(".jk-papir.t"), b = el.querySelector(".jk-papir.b");
-  [t, b].forEach(p => { p.style.backgroundImage = "url(\"" + CONFIG.julekalenderPapir + "\")"; p.style.backgroundSize = bw + "px " + bh + "px"; });
+  const src = JK.papirUrl || CONFIG.julekalenderPapir;
+  [t, b].forEach(p => { p.style.backgroundImage = "url(\"" + src + "\")"; p.style.backgroundSize = bw + "px " + bh + "px"; });
+  jkSloyfe(el, bw, bh);
   t.style.height = kutt + "px"; t.style.backgroundPosition = "0 0";
   b.style.height = (H - kutt) + "px"; b.style.backgroundPosition = "0 " + (-kutt) + "px";
 }
+// Sløyfa skilles fra papiret i originalbildet (2405×1203): område, båndene som blir liggende, og knuten
+const JK_BILDE = { w: 2405, omr: [230, 100, 860, 1120], baandY: [375, 414], baandX: [506, 546], knute: [430, 330, 610, 460], midt: [526, 394] };
+function jkSloyfe(el, bw, bh) {
+  const B = JK_BILDE, k = bw / B.w, sl = el.querySelector(".jk-sloyfe");
+  JK.skala = k;
+  if (JK.sloyfeFor === bw + "x" + bh) return;
+  JK.sloyfeFor = bw + "x" + bh;
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.onload = () => {
+    try {
+      const W = Math.round(bw), H = Math.round(bh);
+      const c = document.createElement("canvas"); c.width = W; c.height = H;
+      const x = c.getContext("2d"); x.drawImage(img, 0, 0, W, H);
+      const d = x.getImageData(0, 0, W, H), p = d.data;
+      const o = B.omr.map(v => Math.round(v * k)), q = B.knute.map(v => Math.round(v * k));
+      const by = B.baandY.map(v => v * k), bx = B.baandX.map(v => v * k);
+      const sw = o[2] - o[0], sh = o[3] - o[1];
+      const s = document.createElement("canvas"); s.width = sw; s.height = sh;
+      const sx = s.getContext("2d"), sd = sx.createImageData(sw, sh), sp = sd.data;
+      for (let yy = o[1]; yy < o[3]; yy++) for (let xx = o[0]; xx < o[2]; xx++) {
+        const i = (yy * W + xx) * 4, dist = Math.abs(p[i] - 3) + Math.abs(p[i + 1] - 64) + Math.abs(p[i + 2] - 52);
+        const iBaand = (yy >= by[0] && yy <= by[1]) || (xx >= bx[0] && xx <= bx[1]);
+        const iKnute = xx >= q[0] && xx < q[2] && yy >= q[1] && yy < q[3];
+        if (!iBaand || iKnute) {
+          const j = ((yy - o[1]) * sw + (xx - o[0])) * 4;
+          sp[j] = p[i]; sp[j + 1] = p[i + 1]; sp[j + 2] = p[i + 2]; sp[j + 3] = Math.min(255, dist * 8.5);
+        }
+        if (!iBaand && dist > 3) { p[i] = 3; p[i + 1] = 64; p[i + 2] = 52; }
+      }
+      x.putImageData(d, 0, 0); sx.putImageData(sd, 0, 0);
+      JK.papirUrl = c.toDataURL("image/jpeg", 0.92);
+      el.querySelectorAll(".jk-papir").forEach(pp => { pp.style.backgroundImage = "url(\"" + JK.papirUrl + "\")"; });
+      sl.style.backgroundImage = "url(\"" + s.toDataURL("image/png") + "\")";
+      sl.style.left = o[0] + "px"; sl.style.top = o[1] + "px"; sl.style.width = sw + "px"; sl.style.height = sh + "px";
+      sl.style.transformOrigin = (B.midt[0] * k - o[0]) + "px " + (B.midt[1] * k - o[1]) + "px";
+      el.classList.add("delt");
+    } catch (e) { JK.sloyfeFor = ""; }
+  };
+  img.src = CONFIG.julekalenderPapir;
+}
+
+// Jingle (valgfri): tv/julekalender/jingle.mp3 lastes mens pakken vises, og startes julekalenderLydFor sekunder før åpning
+function jkLyd(n) {
+  try {
+    if (!JK.audio) { JK.audio = new Audio(); JK.audio.preload = "auto"; JK.audio.src = CONFIG.julekalenderLyd; JK.audio.load(); }
+    const nokkel = n.e.dato + n.e.apnes, sek = n.igjenSek, f = CONFIG.julekalenderLydFor;
+    if (JK.lyd === nokkel || sek > f || sek < f - 1.5) return;
+    JK.lyd = nokkel;
+    JK.audio.currentTime = Math.max(0, f - sek); JK.audio.volume = 1;
+    const p = JK.audio.play(); if (p && p.catch) p.catch(() => {});
+  } catch (e) {}
+}
+
 function renderJulekalender() {
   if (!JK.el) jkBygg();
   const el = JK.el, n = jkIdag(), fase = n ? n.fase : "";
@@ -1017,7 +1095,12 @@ function renderJulekalender() {
     const tittel = n.e.overskrift || "Luke " + dag, tb = el.querySelector(".jk-skilt b");
     tb.textContent = tittel;
     tb.style.fontSize = tittel.length > 9 ? Math.max(2.4, 5.2 * 9 / tittel.length * 0.95).toFixed(2) + "vw" : "";
-    el.querySelector(".jk-skilt span").textContent = "Åpnes kl. " + (n.e.apnes || "12:15").replace(":", ".");
+    // De siste sekundene (mens jinglen spiller): sløyfa vrikker, og de siste 3 sekundene rister pakken
+    const snart = n.fase === "pakke" && n.igjenSek <= CONFIG.julekalenderVrikk;
+    el.classList.toggle("snart", snart);
+    el.classList.toggle("snart3", snart && n.igjenSek <= 3);
+    if (n.fase === "pakke") el.querySelector(".jk-skilt span").textContent = snart ? "Snart åpnes luka …" : "Åpnes kl. " + (n.e.apnes || "12:15").replace(":", ".");
+    if (n.fase === "pakke") jkLyd(n);
     jkPapir(el);
     el.querySelector(".jk-luke").textContent = n.e.tekst || "Luke " + dag + " går til";
     el.querySelector(".jk-navn").textContent = (n.e.navn || "") + "!";
@@ -1028,13 +1111,15 @@ function renderJulekalender() {
   if (fase !== JK.fase) {
     const forrige = JK.fase;
     JK.fase = fase;
-    el.classList.remove("apen", "ferdig");
+    el.classList.remove("apen", "ferdig", "spill", "snart", "snart3");
     if (fase === "vis") {
       // Åpningen spilles bare når vi var med på pakke-fasen eller er rett etter åpningstidspunktet
       if (forrige === "pakke" || (n && n.sidenApning < 20)) {
         el.offsetWidth;
-        el.classList.add("apen");
-        setTimeout(() => { if (JK.fase === "vis") el.classList.add("ferdig"); }, 2600);
+        const lys = el.querySelector(".jk-lys"), som = JK_BILDE.midt[1] * (JK.skala || 0.5);
+        lys.style.top = (som - el.offsetHeight * 0.35) + "px"; lys.style.height = (el.offsetHeight * 0.7) + "px";
+        el.classList.add("apen", "spill");
+        setTimeout(() => { if (JK.fase === "vis") el.classList.add("ferdig"); }, 3400);
       } else el.classList.add("apen", "ferdig");
     }
     renderMeeting();
@@ -1095,7 +1180,7 @@ setInterval(tick, 10000);
 startSlides();
 loadJulekalender();
 setInterval(loadJulekalender, 10 * 60000);
-setInterval(renderJulekalender, 1000);
+setInterval(renderJulekalender, 250);
 loadCountdowns();
 loadLunch();
 loadGigs();
