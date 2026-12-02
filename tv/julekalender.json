@@ -1,7 +1,7 @@
 [
   {"dato": "2026-12-01", "pakke": "07:45", "apnes": "08:00", "slutt": "09:30", "overskrift": "Adventsfrokost", "tekst": "Velkommen til", "navn": "Adventsfrokost", "bilde": "jule-slides/Winter Wonderland.png"},
   {"dato": "2026-12-01", "pakke": "12:15", "apnes": "12:45", "slutt": "13:00", "navn": "Markus", "bilde": "jule-slides/markus.png"},
-  {"dato": "2026-12-02", "pakke": "12:00", "apnes": "12:15", "slutt": "12:30", "overskrift": "Luke 3", "tekst": "Luke 3 går til", "navn": "Torgeir", "bilde": "jule-slides/torgeir.png"},
+  {"dato": "2026-12-02", "pakke": "12:00", "apnes": "12:15", "slutt": "12:30", "navn": "Torgeir", "bilde": "jule-slides/torgeir.png"},
   {"dato": "2026-12-04", "pakke": "12:00", "apnes": "12:15", "slutt": "12:30", "navn": "Guri", "bilde": "jule-slides/guri.png"},
   {"dato": "2026-12-07", "pakke": "12:00", "apnes": "12:15", "slutt": "12:30", "navn": "Øyvind", "bilde": "jule-slides/oyvind.png"},
   {"dato": "2026-12-08", "pakke": "12:00", "apnes": "12:15", "slutt": "12:30", "navn": "Espen", "bilde": "jule-slides/espen.png"},
