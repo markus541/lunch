@@ -108,6 +108,11 @@ body {
 .santa { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; object-position: center bottom; z-index: 3; pointer-events: none; opacity: 0; transition: opacity 0.5s ease; }
 .santa.on { opacity: 1; }
 .santa-on .snow { display: none; }   /* snøen tar en pause mens nissen er på skjermen */
+/* Snøen hviler mens luka åpnes, så TV-en har kraft nok til animasjonen og lyden */
+.snow { transition: opacity 1.2s ease; }
+.jk-hviler .snow { opacity: 0; }
+.jk-hviler .snow i { animation-play-state: paused; }
+.jk-papir, .jk-sloyfe { will-change: transform; }
 .dots i { width: 0.6vw; height: 0.6vw; min-width: 6px; min-height: 6px; border-radius: 50%; background: #ffffff40; }
 .dots i.on { background: #fff; }
 #dots { display: none; }   /* prikkene i lysbildeboksen er skjult (for mange bilder) */
@@ -362,7 +367,7 @@ body.jul .eq i { background: linear-gradient(0deg, #c9953a, #f6dc8f); }
 
 <script>
 // ---- Innstillinger (endres her) ----
-const APP_VERSION = "1.20.0";
+const APP_VERSION = "1.20.1";
 const CONFIG = {
   // Lunsjrotasjonen leses fra tv/lunsj.json. Listen under brukes bare til fila er lastet.
   lunchUrl: "https://raw.githubusercontent.com/markus541/lunch/main/tv/lunsj.json",
@@ -1080,15 +1085,35 @@ function jkLyd(n) {
     if (!JK.audio) { JK.audio = new Audio(); JK.audio.preload = "auto"; JK.audio.src = CONFIG.julekalenderLyd; JK.audio.load(); }
     const nokkel = n.e.dato + n.e.apnes, sek = n.igjenSek, f = CONFIG.julekalenderLydFor;
     if (JK.lyd === nokkel || sek > f || sek < f - 1.5) return;
-    JK.lyd = nokkel;
+    JK.lyd = nokkel; JK.apneKl = 0;
     JK.audio.currentTime = Math.max(0, f - sek); JK.audio.volume = 1;
+    // Åpningen styres av når lyden faktisk starter (TV-en kan bruke litt tid), ikke bare av klokka
+    JK.audio.onplaying = () => {
+      if (JK.lyd !== nokkel || JK.apneKl) return;
+      const ms = Math.max(0, (f - JK.audio.currentTime) * 1000);
+      JK.apneKl = Date.now() + ms;
+      setTimeout(renderJulekalender, ms + 20);
+    };
+    // Mykere slutt: skru ned volumet de siste 2,5 sekundene
+    JK.audio.ontimeupdate = () => {
+      const d = JK.audio.duration, t = JK.audio.currentTime;
+      if (d && t > d - 2.5) JK.audio.volume = Math.max(0, Math.min(1, (d - t) / 2.5));
+    };
     const p = JK.audio.play(); if (p && p.catch) p.catch(() => {});
   } catch (e) {}
 }
 
 function renderJulekalender() {
   if (!JK.el) jkBygg();
-  const el = JK.el, n = jkIdag(), fase = n ? n.fase : "";
+  const el = JK.el, n = jkIdag();
+  // Hvis jinglen spiller, åpnes luka når lyden er der (inntil 4 s etter klokka)
+  if (n && JK.apneKl && JK.lyd === n.e.dato + n.e.apnes) {
+    const apen = Date.now() >= JK.apneKl;
+    if (n.fase === "vis" && !apen && n.sidenApning < 4) n.fase = "pakke";
+    else if (n.fase === "pakke" && apen) n.fase = "vis";
+  }
+  const fase = n ? n.fase : "";
+  document.body.classList.toggle("jk-hviler", !!n && ((n.fase === "pakke" && n.igjenSek <= CONFIG.julekalenderVrikk + 2) || (n.fase === "vis" && n.sidenApning < 8)));
   el.classList.toggle("on", !!fase);
   if (n) {
     const dag = +n.e.dato.slice(8, 10);
