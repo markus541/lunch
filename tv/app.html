@@ -367,7 +367,7 @@ body.jul .eq i { background: linear-gradient(0deg, #c9953a, #f6dc8f); }
 
 <script>
 // ---- Innstillinger (endres her) ----
-const APP_VERSION = "1.20.1";
+const APP_VERSION = "1.21.0";
 const CONFIG = {
   // Lunsjrotasjonen leses fra tv/lunsj.json. Listen under brukes bare til fila er lastet.
   lunchUrl: "https://raw.githubusercontent.com/markus541/lunch/main/tv/lunsj.json",
@@ -385,10 +385,8 @@ const CONFIG = {
   // Bakgrunnsbilder: legg f.eks. julebord.jpg i tv/nedtelling – filnavnet må matche tittelen
   countdownImagesApi: "https://api.github.com/repos/markus541/lunch/contents/tv/nedtelling?ref=main",
   countdownSeconds: 30 * 60,   // bytt nedtelling hvert 30. minutt
-  // Spotify via Last.fm-scrobbling (bruker og nøkkel ligger i tv/config.json)
-  configUrl: "https://raw.githubusercontent.com/markus541/lunch/main/tv/config.json",
-  lastfmUser: "",
-  lastfmKey: "",
+  // Spotify «spilles nå» rett fra Spotify via kontorskjerm-api (Last.fm krever betalt Pro fra 1.12.2026)
+  musicUrl: "https://kontorskjerm-api.vercel.app/api/spotify",
   musicRefreshSeconds: 20,
   slideSeconds: 12,
   // Bilder og video legges i mappa tv/slides i GitHub-repoet
@@ -796,27 +794,28 @@ function findArt(artist, track, cb) {
     })
     .catch(() => cb(""));
 }
+// Får vi ikke svar, vises en rolig tekst i stedet for «Henter musikk …» (siste kjente låt blir stående hvis vi har en)
+function musikkTom() {
+  if (document.getElementById("track").textContent !== "Henter musikk …") return;
+  document.getElementById("musicLabel").textContent = "Musikk";
+  document.getElementById("track").textContent = "Ingen musikk";
+  document.getElementById("artist").textContent = "";
+  document.getElementById("eq").classList.add("paused");
+}
 function loadMusic() {
-  if (!CONFIG.lastfmKey) return;
-  const url = "https://ws.audioscrobbler.com/2.0/?method=user.getrecenttracks&format=json&limit=1" +
-    "&user=" + encodeURIComponent(CONFIG.lastfmUser) + "&api_key=" + CONFIG.lastfmKey;
-  fetch(url, { cache: "no-store" })
-    .then(r => r.json())
-    .then(data => {
-      const t = data && data.recenttracks && data.recenttracks.track && data.recenttracks.track[0];
-      if (!t) return;
-      const playing = !!(t["@attr"] && t["@attr"].nowplaying === "true");
-      const img = (t.image || []).filter(i => i.size === "extralarge")[0];
-      const src = img && img["#text"] && img["#text"].indexOf(LASTFM_BLANK) < 0 ? img["#text"] : "";
-      document.getElementById("musicLabel").textContent = playing ? "Spilles nå" : "Sist spilt";
-      document.getElementById("track").textContent = t.name;
-      document.getElementById("artist").textContent = t.artist["#text"] + (t.album && t.album["#text"] ? " · " + t.album["#text"] : "");
+  fetch(CONFIG.musicUrl, { cache: "no-store" })
+    .then(r => r.ok ? r.json() : null)
+    .then(t => {
+      if (!t || !t.track) { musikkTom(); return; }
+      document.getElementById("musicLabel").textContent = t.playing ? "Spilles nå" : "Sist spilt";
+      document.getElementById("track").textContent = t.track;
+      document.getElementById("artist").textContent = t.artist + (t.album && t.album !== t.track ? " · " + t.album : "");
       const coverEl = document.getElementById("coverImg");
-      if (src) setImage(coverEl, src);
-      else findArt(t.artist["#text"], t.name, art => setImage(coverEl, art));
-      document.getElementById("eq").classList.toggle("paused", !playing);
+      if (t.image) setImage(coverEl, t.image);
+      else findArt(t.artist, t.track, art => setImage(coverEl, art));
+      document.getElementById("eq").classList.toggle("paused", !t.playing);
     })
-    .catch(() => {});
+    .catch(musikkTom);
 }
 
 // ---- Vær (Yr / MET Norway) ----
@@ -1294,10 +1293,8 @@ setTimeout(() => { if (santaSeason()) playSanta(); }, 60000);
 loadCountdownImages();
 setInterval(loadCountdownImages, 15 * 60000);
 setInterval(rotateCountdown, CONFIG.countdownSeconds * 1000);
-fetch(CONFIG.configUrl + "?t=" + Date.now(), { cache: "no-store" })
-  .then(r => r.json())
-  .then(c => { CONFIG.lastfmUser = c.lastfmUser; CONFIG.lastfmKey = c.lastfmKey; loadMusic(); setInterval(loadMusic, CONFIG.musicRefreshSeconds * 1000); })
-  .catch(() => {});
+loadMusic();
+setInterval(loadMusic, CONFIG.musicRefreshSeconds * 1000);
 
 // Hold skjermen våken der nettleseren tillater det
 async function keepAwake() {
