@@ -367,7 +367,7 @@ body.jul .eq i { background: linear-gradient(0deg, #c9953a, #f6dc8f); }
 
 <script>
 // ---- Innstillinger (endres her) ----
-const APP_VERSION = "1.21.0";
+const APP_VERSION = "1.21.1";
 const CONFIG = {
   // Lunsjrotasjonen leses fra tv/lunsj.json. Listen under brukes bare til fila er lastet.
   lunchUrl: "https://raw.githubusercontent.com/markus541/lunch/main/tv/lunsj.json",
@@ -425,7 +425,7 @@ const CONFIG = {
   gigTickets: 4,
   gigSeconds: 30 * 60,          // bytt konsert hvert 30. minutt
   // Møter fra romkalenderne i M365 (via egen server-tjeneste)
-  meetingsUrl: "https://gullkort.vercel.app/api/meetings",
+  meetingsUrl: "https://kontorskjerm-api.vercel.app/api/moter",   // møterom (flyttet fra Gullkort 3.12.2026)
   meetingSeconds: 15,          // bytt møterom hvert 15. sekund når flere har møter
   welcomeSeconds: 10,          // bytt mellom velkomster hvert 10. sekund når flere starter samtidig
   welcomeBeforeMinutes: 15,    // velkomst fra 15 min før møtet …
