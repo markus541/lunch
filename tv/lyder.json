@@ -1,3 +1,3 @@
 [
-  { "dato": "2026-12-11", "kl": "12:00", "lyd": "https://kontorskjerm-api.vercel.app/api/lyd?fil=cantina" }
+  { "dager": "man-fre", "fra": "2026-12-14", "til": "2026-12-31", "kl": "12:00", "lyd": "https://kontorskjerm-api.vercel.app/api/lyd?fil=cantina" }
 ]

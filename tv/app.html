@@ -372,7 +372,7 @@ body.jul .eq i { background: linear-gradient(0deg, #c9953a, #f6dc8f); }
 
 <script>
 // ---- Innstillinger (endres her) ----
-const APP_VERSION = "1.21.4";
+const APP_VERSION = "1.21.5";
 const CONFIG = {
   // Lunsjrotasjonen leses fra tv/lunsj.json. Listen under brukes bare til fila er lastet.
   lunchUrl: "https://raw.githubusercontent.com/markus541/lunch/main/tv/lunsj.json",
@@ -1118,34 +1118,58 @@ function jkLyd(n) {
   } catch (e) {}
 }
 
-// Planlagte lyder (tv/lyder.json): [{ "dato": "2026-12-11", "kl": "12:00", "lyd": "<adresse eller sti i lunch/tv>" }]
-// Lyden spilles fra klokkeslettet og inntil 5 minutter etter (så den også går hvis TV-en starter litt sent)
-const LYDER = { liste: [], spilt: {}, audio: null };
+// Planlagte lyder (tv/lyder.json). Hver linje er enten én dato eller faste ukedager i en periode:
+//   { "dato": "2026-12-11", "kl": "12:00", "lyd": "<adresse eller sti i lunch/tv>" }
+//   { "dager": "man-fre", "fra": "2026-12-14", "til": "2026-12-31", "kl": "12:00", "lyd": "..." }
+// Lyden lastes ned 2 minutter før, og spilles fra klokkeslettet og inntil 5 minutter etter.
+const LYDER = { liste: [], spilt: {}, klar: {}, audio: null };
+function lydLogg(t) {
+  try { new Image().src = "https://kontorskjerm-api.vercel.app/api/lyd?logg=" + encodeURIComponent(APP_VERSION + " " + t) + "&n=" + Date.now(); } catch (x) {}
+}
 function loadLyder() {
   fetch(CONFIG.rawBase + "lyder.json?t=" + Date.now(), { cache: "no-store" })
     .then(r => r.ok ? r.json() : [])
     .then(d => { LYDER.liste = Array.isArray(d) ? d : []; sjekkLyder(); })
     .catch(() => {});
 }
+function lydGjelder(e, idag, ukedag) {
+  if (e.dato) return e.dato === idag;
+  if (e.fra && idag < e.fra) return false;
+  if (e.til && idag > e.til) return false;
+  const d = String(e.dager || "").toLowerCase();
+  if (d === "man-fre") return ukedag >= 1 && ukedag <= 5;
+  if (d === "alle") return true;
+  return false;
+}
 function sjekkLyder() {
   try {
     const na = new Date(), p = v => String(v).padStart(2, "0");
     const idag = na.getFullYear() + "-" + p(na.getMonth() + 1) + "-" + p(na.getDate());
     LYDER.liste.forEach(e => {
-      if (!e || e.dato !== idag || !e.kl || !e.lyd) return;
-      const nokkel = e.dato + e.kl + e.lyd;
+      if (!e || !e.kl || !e.lyd || !lydGjelder(e, idag, na.getDay())) return;
+      const nokkel = idag + e.kl + e.lyd;
       if (LYDER.spilt[nokkel]) return;
       const [t, m] = e.kl.split(":").map(Number);
       const start = new Date(na); start.setHours(t, m, 0, 0);
       const siden = (na - start) / 1000;
-      if (siden < 0 || siden > 300) return;
+      if (siden < -120 || siden > 300) return;
+      // Last ned i forkant (som jinglen), så den er klar til å spille
+      if (!LYDER.klar[nokkel]) {
+        const a = new Audio(); a.preload = "auto";
+        a.src = /^https?:/.test(e.lyd) ? e.lyd : CONFIG.rawBase + e.lyd; a.load();
+        a.oncanplaythrough = () => { if (!a.meldtKlar) { a.meldtKlar = 1; lydLogg("klar " + e.kl); } };
+        a.onerror = () => lydLogg("feil " + e.kl + " " + (a.error ? a.error.code : "?"));
+        a.onplaying = () => lydLogg("spiller " + e.kl);
+        LYDER.klar[nokkel] = a;
+        lydLogg("laster " + e.kl);
+      }
+      if (siden < 0) return;
       LYDER.spilt[nokkel] = 1;
       if (LYDER.audio) { try { LYDER.audio.pause(); } catch (x) {} }
-      const a = new Audio(/^https?:/.test(e.lyd) ? e.lyd : CONFIG.rawBase + e.lyd);
-      a.volume = 1; LYDER.audio = a;
-      const pr = a.play(); if (pr && pr.catch) pr.catch(() => {});
+      const a = LYDER.klar[nokkel]; a.volume = 1; LYDER.audio = a;
+      const pr = a.play(); if (pr && pr.catch) pr.catch(x => lydLogg("play-feil " + e.kl + " " + (x && x.name)));
     });
-  } catch (x) {}
+  } catch (x) { lydLogg("unntak " + (x && x.message)); }
 }
 loadLyder();
 setInterval(loadLyder, 5 * 60000);
