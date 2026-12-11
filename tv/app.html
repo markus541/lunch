@@ -245,6 +245,8 @@ body.jul .pils.has-img::before { background: linear-gradient(20deg, rgba(44,11,1
 body.jul .count b, body.jul .weather .temp, body.jul .gig-meta b, body.jul .week, body.jul .week b, body.jul .meet-when.soon {
   background: linear-gradient(180deg, #fff0b8 0%, #f2cf74 35%, #c9953a 70%, #e9c46a 100%);
   -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* Gullgradienten males bare innenfor boksen: gi plass til hale på g/j/p («I dag»), uten å flytte noe */
+body.jul .count b { padding-bottom: 0.2em; margin-bottom: -0.2em; }
 body.jul .bar i { background: linear-gradient(90deg, #c9953a, #f6dc8f 60%, #e3bc63); }
 body.jul .eq i { background: linear-gradient(0deg, #c9953a, #f6dc8f); }
 #julRammer { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 9; pointer-events: none; }
@@ -367,7 +369,7 @@ body.jul .eq i { background: linear-gradient(0deg, #c9953a, #f6dc8f); }
 
 <script>
 // ---- Innstillinger (endres her) ----
-const APP_VERSION = "1.21.1";
+const APP_VERSION = "1.21.2";
 const CONFIG = {
   // Lunsjrotasjonen leses fra tv/lunsj.json. Listen under brukes bare til fila er lastet.
   lunchUrl: "https://raw.githubusercontent.com/markus541/lunch/main/tv/lunsj.json",
