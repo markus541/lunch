@@ -247,6 +247,9 @@ body.jul .count b, body.jul .weather .temp, body.jul .gig-meta b, body.jul .week
   -webkit-background-clip: text; background-clip: text; color: transparent; }
 /* Gullgradienten males bare innenfor boksen: gi plass til hale på g/j/p («I dag»), uten å flytte noe */
 body.jul .count b { padding-bottom: 0.2em; margin-bottom: -0.2em; }
+/* Nedtelling i timer og minutter samme dag («5 t 23 min») */
+.count b small { font-size: 0.42em; font-weight: 700; margin: 0 0.35em 0 0.08em; letter-spacing: 0; }
+.count b small:last-child { margin-right: 0; }
 body.jul .bar i { background: linear-gradient(90deg, #c9953a, #f6dc8f 60%, #e3bc63); }
 body.jul .eq i { background: linear-gradient(0deg, #c9953a, #f6dc8f); }
 #julRammer { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 9; pointer-events: none; }
@@ -369,7 +372,7 @@ body.jul .eq i { background: linear-gradient(0deg, #c9953a, #f6dc8f); }
 
 <script>
 // ---- Innstillinger (endres her) ----
-const APP_VERSION = "1.21.2";
+const APP_VERSION = "1.21.3";
 const CONFIG = {
   // Lunsjrotasjonen leses fra tv/lunsj.json. Listen under brukes bare til fila er lastet.
   lunchUrl: "https://raw.githubusercontent.com/markus541/lunch/main/tv/lunsj.json",
@@ -522,21 +525,32 @@ function countdownList() {
   const list = [{ title: "Lønningspils", date: next, from: prev, done: "🍻" }];
   CD.events.filter(e => !isPils(e) && e.tittel && e.dato).forEach(e => {
     const d = parseDate(e.dato);
-    if (!isNaN(d) && d >= today) list.push({ title: e.tittel, date: d, from: new Date(d.getTime() - 60 * DAY), done: "🎉" });
+    if (!isNaN(d) && d >= today) list.push({ title: e.tittel, date: d, from: new Date(d.getTime() - 60 * DAY), done: "🎉", tid: e.tid || "" });
   });
   return list.sort((a, b) => a.date - b.date);
 }
 
 function renderPils() {
   const list = countdownList();
-  const item = list[CD.k % list.length];
   const today = startOfDay(new Date());
+  // Er det noe som skjer i dag, står det fast hele dagen i stedet for å rotere
+  const item = list.filter(x => Math.round((x.date - today) / DAY) === 0)[0] || list[CD.k % list.length];
   const days = Math.round((item.date - today) / DAY);
   const total = Math.max(1, Math.round((item.date - item.from) / DAY));
   document.getElementById("cdTitle").textContent = item.title;
-  document.getElementById("pilsDays").textContent = days === 0 ? "I dag" : days;
-  document.getElementById("pilsUnit").textContent = days === 0 ? item.done : (days === 1 ? "dag" : "dager");
-  document.getElementById("pilsDate").textContent = item.date.toLocaleDateString("nb-NO", { weekday: "long", day: "numeric", month: "long" });
+  // Samme dag med klokkeslett («tid": "19:00» i nedtelling.json): tell ned i timer og minutter
+  const tm = days === 0 && /^\d{1,2}:\d{2}$/.test(item.tid || "") ? item.tid.split(":") : null;
+  const igjen = tm ? Math.ceil((today.getTime() + (+tm[0]) * 3600000 + (+tm[1]) * 60000 - Date.now()) / 60000) : 0;
+  const big = document.getElementById("pilsDays");
+  if (igjen > 0) {
+    const t = Math.floor(igjen / 60), m = igjen % 60;
+    big.innerHTML = (t ? t + "<small>t</small>" : "") + (t && !m ? "" : m + "<small>min</small>");
+    document.getElementById("pilsUnit").textContent = "";
+  } else {
+    big.textContent = days === 0 ? "I dag" : days;
+    document.getElementById("pilsUnit").textContent = days === 0 ? item.done : (days === 1 ? "dag" : "dager");
+  }
+  document.getElementById("pilsDate").textContent = item.date.toLocaleDateString("nb-NO", { weekday: "long", day: "numeric", month: "long" }) + (item.tid ? " kl. " + item.tid.replace(":", ".") : "");
   document.getElementById("pilsBar").style.width = Math.max(0, Math.min(100, (1 - days / total) * 100)) + "%";
   const img = document.getElementById("cdImg");
   const url = CD_IMG[slugify(item.title)] || "";
