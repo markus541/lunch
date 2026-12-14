@@ -372,7 +372,7 @@ body.jul .eq i { background: linear-gradient(0deg, #c9953a, #f6dc8f); }
 
 <script>
 // ---- Innstillinger (endres her) ----
-const APP_VERSION = "1.21.5";
+const APP_VERSION = "1.21.6";
 const CONFIG = {
   // Lunsjrotasjonen leses fra tv/lunsj.json. Listen under brukes bare til fila er lastet.
   lunchUrl: "https://raw.githubusercontent.com/markus541/lunch/main/tv/lunsj.json",
@@ -1122,6 +1122,7 @@ function jkLyd(n) {
 //   { "dato": "2026-12-11", "kl": "12:00", "lyd": "<adresse eller sti i lunch/tv>" }
 //   { "dager": "man-fre", "fra": "2026-12-14", "til": "2026-12-31", "kl": "12:00", "lyd": "..." }
 // Lyden lastes ned 2 minutter før, og spilles fra klokkeslettet og inntil 5 minutter etter.
+// Valgfritt: "stopp": 30 (sekunder) tones ned og stopper lyden etter så lang tid, "fade": 4 (sekunder nedtoning, standard 4).
 const LYDER = { liste: [], spilt: {}, klar: {}, audio: null };
 function lydLogg(t) {
   try { new Image().src = "https://kontorskjerm-api.vercel.app/api/lyd?logg=" + encodeURIComponent(APP_VERSION + " " + t) + "&n=" + Date.now(); } catch (x) {}
@@ -1167,6 +1168,12 @@ function sjekkLyder() {
       LYDER.spilt[nokkel] = 1;
       if (LYDER.audio) { try { LYDER.audio.pause(); } catch (x) {} }
       const a = LYDER.klar[nokkel]; a.volume = 1; LYDER.audio = a;
+      const stopp = +e.stopp || 0, fade = e.fade != null ? +e.fade : 4;
+      if (stopp > 0) a.ontimeupdate = () => {
+        const t = a.currentTime;
+        if (t >= stopp) { a.volume = 0; a.pause(); a.ontimeupdate = null; lydLogg("stoppet " + e.kl); return; }
+        a.volume = fade > 0 && t > stopp - fade ? Math.max(0, Math.min(1, (stopp - t) / fade)) : 1;
+      };
       const pr = a.play(); if (pr && pr.catch) pr.catch(x => lydLogg("play-feil " + e.kl + " " + (x && x.name)));
     });
   } catch (x) { lydLogg("unntak " + (x && x.message)); }
